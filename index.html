@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Family Feud — Interactive 8-Answer Game Board</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@600;700;800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --gold-light: #fef08a;
+      --gold-mid: #f59e0b;
+      --gold-dark: #b45309;
+      --board-navy: #06122e;
+      --tile-blue-top: #1d4ed8;
+      --tile-blue-bot: #0f2557;
+    }
+
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background: radial-gradient(circle at 50% 15%, #173679 0%, #09183a 55%, #030816 100%);
+      color: #ffffff;
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* Stage LED dot pattern background */
+    .stage-dots {
+      background-image: radial-gradient(rgba(251, 191, 36, 0.14) 1.5px, transparent 1.5px);
+      background-size: 24px 24px;
+    }
+
+    .font-display {
+      font-family: 'Anton', sans-serif;
+      letter-spacing: 0.04em;
+    }
+
+    .font-digital {
+      font-family: 'Orbitron', sans-serif;
+    }
+
+    /* Gold metallic frame styling */
+    .gold-frame {
+      border: 4px solid #f59e0b;
+      box-shadow:
+        0 0 0 2px #78350f,
+        0 0 28px rgba(245, 158, 11, 0.35),
+        inset 0 0 20px rgba(0, 0, 0, 0.75);
+    }
+
+    .gold-pill {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 55%, #b45309 100%);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 2px 2px rgba(255, 255, 255, 0.65);
+    }
+
+    /* 3D Flip Card Mechanics */
+    .tile-perspective {
+      perspective: 1100px;
+    }
+
+    .tile-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    .tile-perspective.revealed .tile-inner {
+      transform: rotateX(180deg);
+    }
+
+    .tile-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 0.65rem;
+      overflow: hidden;
+    }
+
+    /* Front (Unrevealed numbered slot) */
+    .tile-front {
+      background: linear-gradient(180deg, #1e40af 0%, #172554 50%, #0f172a 100%);
+      border: 2.5px solid #60a5fa;
+      box-shadow: inset 0 2px 6px rgba(147, 197, 253, 0.35), 0 4px 10px rgba(0, 0, 0, 0.55);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+    }
+
+    .tile-perspective:not(.revealed):hover .tile-front {
+      border-color: #facc15;
+      box-shadow: inset 0 2px 10px rgba(250, 204, 21, 0.45), 0 0 18px rgba(250, 204, 21, 0.45);
+    }
+
+    /* Back (Revealed answer + score box) */
+    .tile-back {
+      transform: rotateX(180deg);
+      background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 48%, #1e3a8a 100%);
+      border: 2.5px solid #fbbf24;
+      box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.6);
+    }
+
+    .score-box {
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 50%, #d97706 100%);
+      border-left: 2.5px solid #78350f;
+      color: #090d16;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+
+    /* Big Strike X Overlay Animation */
+    @keyframes strikePop {
+      0% {
+        transform: scale(0.35);
+        opacity: 0;
+      }
+      20% {
+        transform: scale(1.08);
+        opacity: 1;
+      }
+      35% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      85% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(0.92);
+        opacity: 0;
+      }
+    }
+
+    .animate-strike {
+      animation: strikePop 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .strike-x-box {
+      background: radial-gradient(circle, #dc2626 0%, #991b1b 85%, #450a0a 100%);
+      border: 6px solid #fef08a;
+      box-shadow: 0 0 50px rgba(220, 38, 38, 0.95), inset 0 0 20px rgba(0, 0, 0, 0.6);
+      text-shadow: 0 6px 14px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Custom thin scrollbar for editor modal */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09132b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #f59e0b;
+    }
+  </style>
+</head>
+<body class="stage-dots flex flex-col justify-between p-2 sm:p-4 md:p-6">
+
+  <!-- TOP CONTROL BAR (Round Selector, Audio, Editor) -->
+  <header class="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 mb-3 bg-slate-950/75 border border-amber-500/30 rounded-xl px-3 py-2 backdrop-blur-md">
+    <div class="flex items-center gap-2.5">
+      <div class="gold-pill text-slate-950 font-display text-lg sm:text-xl px-3 py-0.5 rounded-lg tracking-wider uppercase">
+        FAMILY FEUD
+      </div>
+      <span id="roundIndicator" class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-amber-300 bg-blue-950/90 border border-amber-400/40 px-2.5 py-1 rounded-lg">
+        Round 1 of 3
+      </span>
+    </div>
+
+    <!-- Multiplier Selector -->
+    <div class="flex items-center gap-1.5 bg-slate-900/90 border border-slate-700 rounded-lg p-1">
+      <span class="text-[11px] font-bold uppercase text-slate-400 px-1.5 hidden sm:inline">Multiplier:</span>
+      <button onclick="setMultiplier(1)" id="mult-1" class="mult-btn px-2.5 py-1 rounded-md text-xs font-extrabold transition bg-amber-500 text-slate-950">1X</button>
+      <button onclick="setMultiplier(2)" id="mult-2" class="mult-btn px-2.5 py-1 rounded-md text-xs font-extrabold transition text-slate-300 hover:bg-slate-800">2X</button>
+      <button onclick="setMultiplier(3)" id="mult-3" class="mult-btn px-2.5 py-1 rounded-md text-xs font-extrabold transition text-slate-300 hover:bg-slate-800">3X</button>
+    </div>
+
+    <!-- Host Utility Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button onclick="prevRound()" title="Previous Round" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition">
+        ◀ Prev
+      </button>
+      <button onclick="nextRound()" title="Next Round" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition">
+        Next ▶
+      </button>
+      <button onclick="openEditorModal()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition shadow">
+        ✎ Edit Questions
+      </button>
+      <button onclick="toggleMute()" id="muteBtn" title="Toggle Sound Effects" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition">
+        🔊 Sound ON
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN STAGE WRAPPER -->
+  <main class="max-w-6xl w-full mx-auto flex-1 flex flex-col justify-center gap-3 sm:gap-4">
+
+    <!-- TOP HUD: TEAM A | CENTER POT | TEAM B -->
+    <section class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+
+      <!-- TEAM 1 PANEL -->
+      <div class="md:col-span-4 bg-gradient-to-b from-blue-950/90 to-slate-950/95 border-2 border-amber-400/70 rounded-2xl p-3 flex flex-col justify-between shadow-lg">
+        <div class="flex items-center justify-between gap-2">
+          <input
+            id="team1Name"
+            type="text"
+            value="TEAM A"
+            aria-label="Team 1 Name"
+            onchange="saveGameState()"
+            class="bg-transparent border-b border-transparent hover:border-amber-400/50 focus:border-amber-400 focus:outline-none font-extrabold text-sm sm:text-base tracking-wider uppercase text-amber-300 w-full"
+          />
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="adjustTeamScore(1, -10)" class="w-7 h-7 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-600">-10</button>
+            <button onclick="adjustTeamScore(1, 10)" class="w-7 h-7 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-600">+10</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-3 mt-2">
+          <div id="team1Score" class="font-digital text-3xl sm:text-4xl font-black text-white tracking-wider">0</div>
+          <button
+            onclick="awardPotToTeam(1)"
+            class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-extrabold uppercase tracking-wide shadow transition cursor-pointer"
+          >
+            Award Pot ◀
+          </button>
+        </div>
+      </div>
+
+      <!-- CENTER ROUND POT & STRIKE STATUS -->
+      <div class="md:col-span-4 bg-gradient-to-b from-slate-900 to-blue-950 border-2 border-amber-400 rounded-2xl p-3 flex flex-col items-center justify-between shadow-[0_0_25px_rgba(245,158,11,0.25)]">
+        <div class="text-[11px] font-extrabold uppercase tracking-widest text-amber-300">
+          Round Points Pot (<span id="potMultiplierLabel">1X</span>)
+        </div>
+        <div id="roundPotDisplay" class="font-digital text-4xl sm:text-5xl font-black text-amber-300 drop-shadow-[0_2px_10px_rgba(251,191,36,0.5)] my-0.5">
+          0
+        </div>
+        <!-- Persistent HUD Strike Boxes -->
+        <div class="flex items-center gap-2 mt-1">
+          <div id="hud-strike-1" class="w-7 h-7 rounded-md border-2 border-slate-600 bg-slate-900/90 flex items-center justify-center font-display text-lg text-slate-600 transition">X</div>
+          <div id="hud-strike-2" class="w-7 h-7 rounded-md border-2 border-slate-600 bg-slate-900/90 flex items-center justify-center font-display text-lg text-slate-600 transition">X</div>
+          <div id="hud-strike-3" class="w-7 h-7 rounded-md border-2 border-slate-600 bg-slate-900/90 flex items-center justify-center font-display text-lg text-slate-600 transition">X</div>
+        </div>
+      </div>
+
+      <!-- TEAM 2 PANEL -->
+      <div class="md:col-span-4 bg-gradient-to-b from-blue-950/90 to-slate-950/95 border-2 border-amber-400/70 rounded-2xl p-3 flex flex-col justify-between shadow-lg">
+        <div class="flex items-center justify-between gap-2">
+          <input
+            id="team2Name"
+            type="text"
+            value="TEAM B"
+            aria-label="Team 2 Name"
+            onchange="saveGameState()"
+            class="bg-transparent border-b border-transparent hover:border-amber-400/50 focus:border-amber-400 focus:outline-none font-extrabold text-sm sm:text-base tracking-wider uppercase text-amber-300 w-full"
+          />
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="adjustTeamScore(2, -10)" class="w-7 h-7 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-600">-10</button>
+            <button onclick="adjustTeamScore(2, 10)" class="w-7 h-7 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-600">+10</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-3 mt-2">
+          <button
+            onclick="awardPotToTeam(2)"
+            class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-extrabold uppercase tracking-wide shadow transition cursor-pointer"
+          >
+            ▶ Award Pot
+          </button>
+          <div id="team2Score" class="font-digital text-3xl sm:text-4xl font-black text-white tracking-wider">0</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SURVEY QUESTION BANNER -->
+    <section class="bg-gradient-to-r from-blue-950 via-indigo-950 to-blue-950 border-2 border-amber-400/80 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
+      <div class="flex-1 text-center">
+        <span class="block text-[10px] sm:text-xs font-extrabold uppercase tracking-widest text-amber-400 mb-0.5">
+          Survey Question (Top 8 Answers)
+        </span>
+        <h1 id="questionText" class="text-base sm:text-xl md:text-2xl font-black text-white tracking-wide">
+          Name something people often forget to pack when going on vacation.
+        </h1>
+      </div>
+      <button
+        onclick="toggleQuestionVisibility()"
+        id="toggleQuestionBtn"
+        class="shrink-0 px-3 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-amber-400/50 text-xs font-bold text-amber-300 transition"
+      >
+        Hide Q
+      </button>
+    </section>
+
+    <!-- MAIN 8-ANSWER GAME BOARD (2 Columns x 4 Rows: Left 1-4, Right 5-8) -->
+    <section class="relative bg-[#050e24] gold-frame rounded-3xl p-3 sm:p-5 md:p-6">
+
+      <!-- Big Red Strike Overlay (Flashes across board when strike triggered) -->
+      <div id="strikeOverlay" class="pointer-events-none hidden fixed inset-0 z-40 flex items-center justify-center bg-black/45 backdrop-blur-[2px]">
+        <div id="strikeOverlayContent" class="flex items-center gap-4 sm:gap-6">
+          <!-- Populated dynamically with 1, 2, or 3 huge red X boxes -->
+        </div>
+      </div>
+
+      <!-- 2-Column Grid: Slots 1-4 on Left, Slots 5-8 on Right -->
+      <div id="boardGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+        <!-- Left Column (Slots 1 - 4) -->
+        <div id="leftColumn" class="flex flex-col gap-3 sm:gap-4"></div>
+        <!-- Right Column (Slots 5 - 8) -->
+        <div id="rightColumn" class="flex flex-col gap-3 sm:gap-4"></div>
+      </div>
+    </section>
+
+    <!-- BOTTOM HOST ACTION BAR (Strikes + Board Controls) -->
+    <section class="bg-slate-950/85 border border-amber-500/30 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 backdrop-blur-md">
+      <!-- Strike Trigger Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-red-400 mr-1">Strikes:</span>
+        <button
+          onclick="triggerStrike(1)"
+          class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white font-display text-base tracking-wider border border-red-300/50 shadow cursor-pointer transition"
+        >
+          X (1)
+        </button>
+        <button
+          onclick="triggerStrike(2)"
+          class="px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-600 active:scale-95 text-white font-display text-base tracking-wider border border-red-300/50 shadow cursor-pointer transition"
+        >
+          XX (2)
+        </button>
+        <button
+          onclick="triggerStrike(3)"
+          class="px-3.5 py-2 rounded-xl bg-red-800 hover:bg-red-700 active:scale-95 text-white font-display text-base tracking-wider border border-red-300/50 shadow cursor-pointer transition"
+        >
+          XXX (3)
+        </button>
+        <button
+          onclick="clearStrikes()"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-600 transition cursor-pointer"
+        >
+          Clear X's
+        </button>
+      </div>
+
+      <!-- Board Reveal / Reset Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          onclick="revealAllAnswers()"
+          class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-600 active:scale-95 text-white text-xs font-extrabold uppercase tracking-wider border border-blue-400/50 shadow transition cursor-pointer"
+        >
+          Reveal All
+        </button>
+        <button
+          onclick="resetCurrentBoard()"
+          class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-300 text-xs font-extrabold uppercase tracking-wider border border-amber-400/40 transition cursor-pointer"
+        >
+          Reset Board
+        </button>
+        <button
+          onclick="resetAllScores()"
+          class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white text-xs font-bold border border-slate-700 transition cursor-pointer"
+        >
+          Zero Scores
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- CUSTOM QUESTION / ROUND EDITOR MODAL -->
+  <div id="editorModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-slate-950 border-2 border-amber-400 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 bg-blue-950 border-b border-amber-400/40 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-amber-300 uppercase tracking-wide">Customize Rounds & Answers</h2>
+          <p class="text-xs text-slate-300">Edit questions, answers, and points. Changes save automatically in your browser.</p>
+        </div>
+        <button onclick="closeEditorModal()" class="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white font-bold text-lg border border-slate-700">
+          ✕
+        </button>
+      </div>
+
+      <!-- Round Tabs inside Editor -->
+      <div class="px-5 py-3 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div id="editorRoundTabs" class="flex flex-wrap items-center gap-1.5"></div>
+        <div class="flex items-center gap-2">
+          <button onclick="addNewRound()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">
+            + Add Round
+          </button>
+          <button onclick="deleteCurrentEditorRound()" id="deleteRoundBtn" class="px-3 py-1.5 rounded-lg bg-red-900/80 hover:bg-red-700 text-red-200 text-xs font-bold">
+            Delete Round
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Body Form -->
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <div>
+          <label class="block text-xs font-extrabold uppercase tracking-wider text-amber-300 mb-1">Survey Question</label>
+          <input
+            id="editQuestionInput"
+            type="text"
+            placeholder="Enter your Family Feud survey question..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-400 focus:outline-none text-white font-bold text-sm"
+          />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Answers (Slots 1 – 8)</label>
+            <span id="editorTotalPoints" class="text-xs font-bold text-slate-400">Total Points: 100</span>
+          </div>
+          <div id="editorAnswersList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- 8 inputs generated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3.5 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <button onclick="restoreDefaultRounds()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-600">
+          Restore Sample Rounds
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="saveEditorChanges()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold uppercase tracking-wider shadow">
+            Save & Apply
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. DEFAULT SAMPLE ROUNDS (3 Complete 8-Answer Rounds)
+       ========================================================================= */
+    const DEFAULT_ROUNDS = [
+      {
+        question: "Name something people often forget to pack when going on vacation.",
+        answers: [
+          { text: "Phone Charger", points: 32 },
+          { text: "Toothbrush / Toothpaste", points: 24 },
+          { text: "Underwear / Socks", points: 15 },
+          { text: "Sunscreen", points: 10 },
+          { text: "Sunglasses", points: 7 },
+          { text: "Pajamas", points: 5 },
+          { text: "Medication", points: 4 },
+          { text: "Hairbrush / Comb", points: 3 }
+        ]
+      },
+      {
+        question: "Name a reason someone might be late for work or school.",
+        answers: [
+          { text: "Heavy Traffic", points: 35 },
+          { text: "Overslept / Alarm Didn't Go Off", points: 28 },
+          { text: "Car Trouble / Flat Tire", points: 12 },
+          { text: "Public Transit Delay", points: 9 },
+          { text: "Bad Weather", points: 6 },
+          { text: "Couldn't Find Keys / Wallet", points: 4 },
+          { text: "Kids Took Too Long", points: 4 },
+          { text: "Stopped for Coffee", points: 2 }
+        ]
+      },
+      {
+        question: "Name something you see at almost every family gathering or party.",
+        answers: [
+          { text: "Lots of Food / Buffet", points: 34 },
+          { text: "Kids Running Around", points: 20 },
+          { text: "Someone Taking Photos", points: 14 },
+          { text: "Board / Card Games", points: 10 },
+          { text: "Loud Laughter / Music", points: 8 },
+          { text: "Dessert / Cake Table", points: 6 },
+          { text: "Relatives Asking Questions", points: 5 },
+          { text: "Leftover Containers", points: 3 }
+        ]
+      }
+    ];
+
+    /* =========================================================================
+       2. APPLICATION STATE
+       ========================================================================= */
+    let state = {
+      rounds: JSON.parse(JSON.stringify(DEFAULT_ROUNDS)),
+      currentRoundIndex: 0,
+      revealed: Array(8).fill(false), // Independent persistent state for each of the 8 slots
+      multiplier: 1,
+      team1Name: "TEAM A",
+      team2Name: "TEAM B",
+      team1Score: 0,
+      team2Score: 0,
+      strikes: 0,
+      questionHidden: false,
+      muted: false
+    };
+
+    let editorRoundIndex = 0;
+    let strikeTimeout = null;
+
+    /* =========================================================================
+       3. WEB AUDIO API SYNTHESIZER (Zero External Sound Files Needed)
+       ========================================================================= */
+    let audioCtx = null;
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    // Classic Family Feud "Clang / Ding" reveal chime
+    function playRevealSound() {
+      if (state.muted) return;
+      try {
+        ensureAudioContext();
+        if (!audioCtx) return;
+
+        const now = audioCtx.currentTime;
+        const notes = [587.33, 880, 1174.66]; // D5, A5, D6 bright bell harmonics
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = idx === 0 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.22 / (idx + 1), now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.8);
+        });
+      } catch (e) {
+        console.warn("Audio playback skipped:", e);
+      }
+    }
+
+    // Classic harsh game-show buzzer for Strikes (X)
+    function playStrikeBuzzer() {
+      if (state.muted) return;
+      try {
+        ensureAudioContext();
+        if (!audioCtx) return;
+
+        const now = audioCtx.currentTime;
+        const freqs = [110, 146.83]; // Low dissonant sawtooth buzz
+        freqs.forEach((freq) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.22, now + 0.03);
+          gain.gain.setValueAtTime(0.22, now + 0.55);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.8);
+        });
+      } catch (e) {
+        console.warn("Audio playback skipped:", e);
+      }
+    }
+
+    // Celebratory fanfare when awarding points to a team
+    function playAwardFanfare() {
+      if (state.muted) return;
+      try {
+        ensureAudioContext();
+        if (!audioCtx) return;
+
+        const now = audioCtx.currentTime;
+        const melody = [523.25, 659.25, 783.99, 1046.5]; // C5 - E5 - G5 - C6
+        melody.forEach((freq, i) => {
+          const start = now + i * 0.09;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, start);
+
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.2, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(start + 0.5);
+        });
+      } catch (e) {
+        console.warn("Audio playback skipped:", e);
+      }
+    }
+
+    function toggleMute() {
+      state.muted = !state.muted;
+      const btn = document.getElementById("muteBtn");
+      btn.textContent = state.muted ? "🔇 Muted" : "🔊 Sound ON";
+      saveGameState();
+    }
+
+    /* =========================================================================
+       4. PERSISTENCE (LocalStorage)
+       ========================================================================= */
+    function saveGameState() {
+      try {
+        state.team1Name = document.getElementById("team1Name").value || "TEAM A";
+        state.team2Name = document.getElementById("team2Name").value || "TEAM B";
+        localStorage.setItem("familyFeudPrototypeState_v1", JSON.stringify(state));
+      } catch (e) {
+        console.warn("Could not save state to localStorage:", e);
+      }
+    }
+
+    function loadGameState() {
+      try {
+        const saved = localStorage.getItem("familyFeudPrototypeState_v1");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.rounds) && parsed.rounds.length > 0) {
+            state = { ...state, ...parsed };
+            // Ensure revealed array always has 8 booleans
+            if (!Array.isArray(state.revealed) || state.revealed.length !== 8) {
+              state.revealed = Array(8).fill(false);
+            }
+          }
+        }
+      } catch (e) {
+        console.warn("Could not load saved state:", e);
+      }
+    }
+
+    /* =========================================================================
+       5. RENDERING THE 8-ANSWER BOARD & HUD
+       ========================================================================= */
+    function renderBoard() {
+      const round = state.rounds[state.currentRoundIndex] || state.rounds[0];
+      const leftCol = document.getElementById("leftColumn");
+      const rightCol = document.getElementById("rightColumn");
+      leftCol.innerHTML = "";
+      rightCol.innerHTML = "";
+
+      // Update Round Header & Question
+      document.getElementById("roundIndicator").textContent =
+        `Round ${state.currentRoundIndex + 1} of ${state.rounds.length}`;
+
+      const questionEl = document.getElementById("questionText");
+      const toggleQBtn = document.getElementById("toggleQuestionBtn");
+      if (state.questionHidden) {
+        questionEl.textContent = "••••••••••••••••••••••••••••••••••••••••";
+        questionEl.classList.add("text-slate-500");
+        toggleQBtn.textContent = "Show Q";
+      } else {
+        questionEl.textContent = round.question;
+        questionEl.classList.remove("text-slate-500");
+        toggleQBtn.textContent = "Hide Q";
+      }
+
+      // Render all 8 slots: 0..3 on Left (1-4), 4..7 on Right (5-8)
+      for (let i = 0; i < 8; i++) {
+        const ans = round.answers[i] || { text: "", points: 0 };
+        const hasContent = ans.text && ans.text.trim().length > 0;
+        const isRevealed = Boolean(state.revealed[i]);
+
+        const slotWrapper = document.createElement("div");
+        slotWrapper.className = `tile-perspective h-16 sm:h-20 cursor-pointer ${isRevealed ? "revealed" : ""}`;
+        slotWrapper.setAttribute("role", "button");
+        slotWrapper.setAttribute("tabindex", "0");
+        slotWrapper.setAttribute("aria-label", `Answer slot ${i + 1}`);
+
+        // Clicking toggles this specific answer independently and keeps it open
+        slotWrapper.onclick = () => toggleAnswerSlot(i);
+        slotWrapper.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggleAnswerSlot(i);
+          }
+        };
+
+        slotWrapper.innerHTML = `
+          <div class="tile-inner">
+            <!-- FRONT FACE: Unrevealed Numbered Oval -->
+            <div class="tile-face tile-front flex items-center justify-center">
+              ${
+                hasContent
+                  ? `<div class="w-12 h-9 sm:w-14 sm:h-11 rounded-full bg-gradient-to-b from-blue-500 to-blue-900 border-2 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.45)] flex items-center justify-center">
+                       <span class="font-display text-2xl sm:text-3xl text-white drop-shadow">${i + 1}</span>
+                     </div>`
+                  : `<div class="w-10 h-1.5 rounded-full bg-slate-700/60"></div>`
+              }
+            </div>
+
+            <!-- BACK FACE: Revealed Answer Text & Point Value -->
+            <div class="tile-face tile-back flex items-stretch justify-between">
+              <div class="flex-1 flex items-center px-3.5 sm:px-5 overflow-hidden">
+                <span class="font-extrabold uppercase text-sm sm:text-lg md:text-xl tracking-wide text-white drop-shadow truncate">
+                  ${hasContent ? escapeHtml(ans.text) : "—"}
+                </span>
+              </div>
+              <div class="score-box w-16 sm:w-20 shrink-0 flex items-center justify-center font-digital font-black text-xl sm:text-2xl">
+                ${hasContent ? ans.points : 0}
+              </div>
+            </div>
+          </div>
+        `;
+
+        if (i < 4) {
+          leftCol.appendChild(slotWrapper);
+        } else {
+          rightCol.appendChild(slotWrapper);
+        }
+      }
+
+      updateHUD();
+    }
+
+    function updateHUD() {
+      const round = state.rounds[state.currentRoundIndex] || state.rounds[0];
+
+      // Calculate sum of all currently revealed answers * multiplier
+      let rawSum = 0;
+      for (let i = 0; i < 8; i++) {
+        if (state.revealed[i] && round.answers[i] && round.answers[i].text.trim() !== "") {
+          rawSum += Number(round.answers[i].points) || 0;
+        }
+      }
+      const totalPot = rawSum * state.multiplier;
+
+      document.getElementById("roundPotDisplay").textContent = totalPot;
+      document.getElementById("potMultiplierLabel").textContent = `${state.multiplier}X`;
+
+      // Multiplier buttons styling
+      [1, 2, 3].forEach((m) => {
+        const btn = document.getElementById(`mult-${m}`);
+        if (state.multiplier === m) {
+          btn.className = "mult-btn px-2.5 py-1 rounded-md text-xs font-extrabold transition bg-amber-500 text-slate-950 shadow";
+        } else {
+          btn.className = "mult-btn px-2.5 py-1 rounded-md text-xs font-extrabold transition text-slate-300 hover:bg-slate-800";
+        }
+      });
+
+      // Team names & scores
+      document.getElementById("team1Name").value = state.team1Name;
+      document.getElementById("team2Name").value = state.team2Name;
+      document.getElementById("team1Score").textContent = state.team1Score;
+      document.getElementById("team2Score").textContent = state.team2Score;
+
+      // Mute button state
+      document.getElementById("muteBtn").textContent = state.muted ? "🔇 Muted" : "🔊 Sound ON";
+
+      // Persistent HUD strike indicators
+      for (let s = 1; s <= 3; s++) {
+        const box = document.getElementById(`hud-strike-${s}`);
+        if (s <= state.strikes) {
+          box.className = "w-7 h-7 rounded-md border-2 border-amber-300 bg-red-600 flex items-center justify-center font-display text-lg text-white shadow-[0_0_10px_rgba(220,38,38,0.8)] transition";
+        } else {
+          box.className = "w-7 h-7 rounded-md border-2 border-slate-600 bg-slate-900/90 flex items-center justify-center font-display text-lg text-slate-600 transition";
+        }
+      }
+    }
+
+    /* =========================================================================
+       6. CORE GAMEPLAY INTERACTIONS
+       ========================================================================= */
+    function toggleAnswerSlot(index) {
+      const round = state.rounds[state.currentRoundIndex];
+      const ans = round.answers[index];
+      // Prevent flipping empty unused slots if fewer than 8 answers were configured
+      if (!ans || !ans.text || ans.text.trim() === "") return;
+
+      const willReveal = !state.revealed[index];
+      state.revealed[index] = willReveal;
+
+      if (willReveal) {
+        playRevealSound();
+      }
+
+      // Update just the clicked tile's DOM class so existing open tiles remain untouched & smooth
+      const col = index < 4 ? document.getElementById("leftColumn") : document.getElementById("rightColumn");
+      const tileEl = col.children[index % 4];
+      if (tileEl) {
+        if (willReveal) {
+          tileEl.classList.add("revealed");
+        } else {
+          tileEl.classList.remove("revealed");
+        }
+      }
+
+      updateHUD();
+      saveGameState();
+    }
+
+    function revealAllAnswers() {
+      const round = state.rounds[state.currentRoundIndex];
+      let revealedAnyNew = false;
+
+      for (let i = 0; i < 8; i++) {
+        const ans = round.answers[i];
+        if (ans && ans.text && ans.text.trim() !== "" && !state.revealed[i]) {
+          state.revealed[i] = true;
+          revealedAnyNew = true;
+        }
+      }
+
+      if (revealedAnyNew) {
+        playRevealSound();
+      }
+      renderBoard();
+      saveGameState();
+    }
+
+    function resetCurrentBoard() {
+      state.revealed = Array(8).fill(false);
+      state.strikes = 0;
+      renderBoard();
+      saveGameState();
+    }
+
+    function setMultiplier(mult) {
+      state.multiplier = mult;
+      updateHUD();
+      saveGameState();
+    }
+
+    function adjustTeamScore(teamNum, delta) {
+      if (teamNum === 1) {
+        state.team1Score = Math.max(0, state.team1Score + delta);
+      } else {
+        state.team2Score = Math.max(0, state.team2Score + delta);
+      }
+      updateHUD();
+      saveGameState();
+    }
+
+    function awardPotToTeam(teamNum) {
+      const currentPot = Number(document.getElementById("roundPotDisplay").textContent) || 0;
+      if (currentPot <= 0) return;
+
+      if (teamNum === 1) {
+        state.team1Score += currentPot;
+      } else {
+        state.team2Score += currentPot;
+      }
+
+      playAwardFanfare();
+      updateHUD();
+      saveGameState();
+    }
+
+    function resetAllScores() {
+      state.team1Score = 0;
+      state.team2Score = 0;
+      updateHUD();
+      saveGameState();
+    }
+
+    function toggleQuestionVisibility() {
+      state.questionHidden = !state.questionHidden;
+      renderBoard();
+      saveGameState();
+    }
+
+    /* =========================================================================
+       7. STRIKE ("X") OVERLAY & BUZZER
+       ========================================================================= */
+    function triggerStrike(count) {
+      state.strikes = count;
+      updateHUD();
+      saveGameState();
+      playStrikeBuzzer();
+
+      const overlay = document.getElementById("strikeOverlay");
+      const content = document.getElementById("strikeOverlayContent");
+      content.innerHTML = "";
+
+      for (let i = 0; i < count; i++) {
+        const xBox = document.createElement("div");
+        xBox.className = "strike-x-box w-28 h-36 sm:w-40 sm:h-48 rounded-3xl flex items-center justify-center font-display text-8xl sm:text-9xl text-white animate-strike";
+        xBox.textContent = "X";
+        content.appendChild(xBox);
+      }
+
+      overlay.classList.remove("hidden");
+
+      if (strikeTimeout) clearTimeout(strikeTimeout);
+      strikeTimeout = setTimeout(() => {
+        overlay.classList.add("hidden");
+      }, 1550);
+    }
+
+    function clearStrikes() {
+      state.strikes = 0;
+      document.getElementById("strikeOverlay").classList.add("hidden");
+      updateHUD();
+      saveGameState();
+    }
+
+    /* =========================================================================
+       8. ROUND NAVIGATION
+       ========================================================================= */
+    function prevRound() {
+      if (state.rounds.length <= 1) return;
+      state.currentRoundIndex = (state.currentRoundIndex - 1 + state.rounds.length) % state.rounds.length;
+      state.revealed = Array(8).fill(false);
+      state.strikes = 0;
+      renderBoard();
+      saveGameState();
+    }
+
+    function nextRound() {
+      if (state.rounds.length <= 1) return;
+      state.currentRoundIndex = (state.currentRoundIndex + 1) % state.rounds.length;
+      state.revealed = Array(8).fill(false);
+      state.strikes = 0;
+      renderBoard();
+      saveGameState();
+    }
+
+    /* =========================================================================
+       9. CUSTOM QUESTION & ANSWER EDITOR MODAL
+       ========================================================================= */
+    function openEditorModal() {
+      editorRoundIndex = state.currentRoundIndex;
+      renderEditorModal();
+      document.getElementById("editorModal").classList.remove("hidden");
+    }
+
+    function closeEditorModal() {
+      document.getElementById("editorModal").classList.add("hidden");
+    }
+
+    function renderEditorModal() {
+      // Render Round selector tabs
+      const tabsContainer = document.getElementById("editorRoundTabs");
+      tabsContainer.innerHTML = "";
+      state.rounds.forEach((_, idx) => {
+        const btn = document.createElement("button");
+        const active = idx === editorRoundIndex;
+        btn.className = active
+          ? "px-3 py-1 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold"
+          : "px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold";
+        btn.textContent = `Round ${idx + 1}`;
+        btn.onclick = () => {
+          captureCurrentEditorFields();
+          editorRoundIndex = idx;
+          renderEditorModal();
+        };
+        tabsContainer.appendChild(btn);
+      });
+
+      // Disable delete button if only 1 round remains
+      const delBtn = document.getElementById("deleteRoundBtn");
+      delBtn.disabled = state.rounds.length <= 1;
+      delBtn.classList.toggle("opacity-40", state.rounds.length <= 1);
+
+      const round = state.rounds[editorRoundIndex];
+      document.getElementById("editQuestionInput").value = round.question || "";
+
+      const list = document.getElementById("editorAnswersList");
+      list.innerHTML = "";
+
+      for (let i = 0; i < 8; i++) {
+        const ans = round.answers[i] || { text: "", points: 0 };
+        const row = document.createElement("div");
+        row.className = "flex items-center gap-2 bg-slate-900 border border-slate-800 p-2 rounded-xl";
+        row.innerHTML = `
+          <span class="w-6 h-6 rounded-full bg-blue-900 border border-amber-400/60 text-amber-300 text-xs font-black flex items-center justify-center shrink-0">
+            ${i + 1}
+          </span>
+          <input
+            type="text"
+            id="edit-ans-text-${i}"
+            value="${escapeHtml(ans.text)}"
+            placeholder="Answer #${i + 1}"
+            class="flex-1 min-w-0 bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"
+          />
+          <input
+            type="number"
+            id="edit-ans-pts-${i}"
+            value="${ans.points}"
+            min="0"
+            max="100"
+            oninput="recalcEditorPoints()"
+            class="w-16 bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none rounded-lg px-2 py-1.5 text-xs font-digital font-bold text-amber-300 text-center"
+          />
+        `;
+        list.appendChild(row);
+      }
+
+      recalcEditorPoints();
+    }
+
+    function recalcEditorPoints() {
+      let sum = 0;
+      for (let i = 0; i < 8; i++) {
+        const ptsInput = document.getElementById(`edit-ans-pts-${i}`);
+        if (ptsInput) {
+          sum += Number(ptsInput.value) || 0;
+        }
+      }
+      document.getElementById("editorTotalPoints").textContent = `Total Points: ${sum}`;
+    }
+
+    function captureCurrentEditorFields() {
+      const round = state.rounds[editorRoundIndex];
+      if (!round) return;
+
+      round.question = document.getElementById("editQuestionInput").value.trim() || "Untitled Survey Question";
+      const updatedAnswers = [];
+      for (let i = 0; i < 8; i++) {
+        const textVal = document.getElementById(`edit-ans-text-${i}`).value.trim();
+        const ptsVal = Math.max(0, Number(document.getElementById(`edit-ans-pts-${i}`).value) || 0);
+        updatedAnswers.push({ text: textVal, points: ptsVal });
+      }
+      round.answers = updatedAnswers;
+    }
+
+    function saveEditorChanges() {
+      captureCurrentEditorFields();
+      state.currentRoundIndex = editorRoundIndex;
+      state.revealed = Array(8).fill(false);
+      state.strikes = 0;
+      saveGameState();
+      renderBoard();
+      closeEditorModal();
+    }
+
+    function addNewRound() {
+      captureCurrentEditorFields();
+      state.rounds.push({
+        question: "New Survey Question — Edit me!",
+        answers: [
+          { text: "Top Answer 1", points: 35 },
+          { text: "Answer 2", points: 25 },
+          { text: "Answer 3", points: 15 },
+          { text: "Answer 4", points: 10 },
+          { text: "Answer 5", points: 6 },
+          { text: "Answer 6", points: 4 },
+          { text: "Answer 7", points: 3 },
+          { text: "Answer 8", points: 2 }
+        ]
+      });
+      editorRoundIndex = state.rounds.length - 1;
+      renderEditorModal();
+    }
+
+    function deleteCurrentEditorRound() {
+      if (state.rounds.length <= 1) return;
+      state.rounds.splice(editorRoundIndex, 1);
+      editorRoundIndex = Math.max(0, editorRoundIndex - 1);
+      if (state.currentRoundIndex >= state.rounds.length) {
+        state.currentRoundIndex = state.rounds.length - 1;
+      }
+      renderEditorModal();
+    }
+
+    function restoreDefaultRounds() {
+      state.rounds = JSON.parse(JSON.stringify(DEFAULT_ROUNDS));
+      editorRoundIndex = 0;
+      state.currentRoundIndex = 0;
+      state.revealed = Array(8).fill(false);
+      state.strikes = 0;
+      renderEditorModal();
+      renderBoard();
+      saveGameState();
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    /* =========================================================================
+       10. INITIALIZE ON LOAD
+       ========================================================================= */
+    window.addEventListener("DOMContentLoaded", () => {
+      loadGameState();
+      renderBoard();
+    });
+  </script>
+</body>
+</html>
