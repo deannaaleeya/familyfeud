@@ -219,7 +219,8 @@
     .team-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      flex-wrap: wrap;
     }
 
     .score-adjust {
@@ -680,6 +681,8 @@
           <div class="team-actions">
             <button class="btn btn-success" style="padding: 3px 9px; font-size: 0.74rem;" onclick="awardPot('A')">+ Award Pot</button>
             <button class="score-adjust" onclick="adjustScore('A', 10)">+10</button>
+            <button class="score-adjust" onclick="adjustScore('A', 5)">+5</button>
+            <button class="score-adjust" onclick="adjustScore('A', 1)">+1</button>
             <button class="score-adjust" onclick="adjustScore('A', -10)">-10</button>
           </div>
         </div>
@@ -704,6 +707,8 @@
           <div class="team-actions">
             <button class="btn btn-success" style="padding: 3px 9px; font-size: 0.74rem;" onclick="awardPot('B')">+ Award Pot</button>
             <button class="score-adjust" onclick="adjustScore('B', 10)">+10</button>
+            <button class="score-adjust" onclick="adjustScore('B', 5)">+5</button>
+            <button class="score-adjust" onclick="adjustScore('B', 1)">+1</button>
             <button class="score-adjust" onclick="adjustScore('B', -10)">-10</button>
           </div>
         </div>
@@ -970,7 +975,7 @@
       }
     ];
 
-    const STORAGE_KEY = 'citiFeudRoundsV3_allScored';
+    const STORAGE_KEY = 'citiFeudRoundsV4_plusFiveOne';
     let rounds = JSON.parse(localStorage.getItem(STORAGE_KEY)) || JSON.parse(JSON.stringify(defaultRounds));
     let currentRoundIndex = 0;
     let revealedStates = [false, false, false, false, false];
